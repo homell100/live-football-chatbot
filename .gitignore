@@ -1,0 +1,42 @@
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# IDE config
+.claude/
+
+# Development-only files
+CLAUDE.md
+CODE_REFERENCE.md
+SETUP.md
+assigment.md
+implementation_plan.md
+implement_feature.md
+
+# Assignment submission / generated outputs
+generate_pdf.py
+assigment.pdf
+*.pdf
+
+# Debug screenshots
+*.png
+
+# Dev utilities
+.idle-beep.sh
+nul
+
+# Log files
+*.log
+test.log
+
+# OS artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

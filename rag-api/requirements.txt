@@ -1,0 +1,7 @@
+fastapi>=0.100
+uvicorn>=0.20
+httpx>=0.24
+openai>=1.0
+sentence-transformers>=2.2
+qdrant-client>=1.9,<1.13
+pydantic>=2.5

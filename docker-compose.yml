@@ -1,0 +1,115 @@
+services:
+  mock-api:
+    image: python:3.11-slim
+    command: >
+      bash -c "pip install fastapi uvicorn --quiet &&
+               uvicorn mock_sports_api:app --host 0.0.0.0 --port 8080"
+    volumes:
+      - ./mock_sports_api.py:/app/mock_sports_api.py
+    working_dir: /app
+    ports:
+      - "8080:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8080/_mock/status')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  watch-init:
+    image: python:3.11-slim
+    command: >
+      bash -c "mkdir -p /data &&
+               echo '{\"fixture_ids\": [999998, 999999]}' > /data/live_watch.json"
+    volumes:
+      - live_data:/data
+    restart: "no"
+
+  vector-db:
+    image: qdrant/qdrant:v1.12.1
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/localhost/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  ingestion-worker:
+    build:
+      context: .
+      dockerfile: ingestion-worker/Dockerfile
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    depends_on:
+      vector-db:
+        condition: service_healthy
+      mock-api:
+        condition: service_healthy
+      watch-init:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      API_FOOTBALL_SCHEME: http
+      API_FOOTBALL_HOST: mock-api:8080
+    volumes:
+      - live_data:/data  # shared watch file with rag-api
+
+  rag-api:
+    build:
+      context: .
+      dockerfile: rag-api/Dockerfile
+    ports:
+      - "8000:8000"
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    depends_on:
+      vector-db:
+        condition: service_healthy
+      mock-api:
+        condition: service_healthy
+      watch-init:
+        condition: service_completed_successfully
+      ingestion-worker:
+        condition: service_started
+    env_file:
+      - .env
+    environment:
+      API_FOOTBALL_SCHEME: http
+      API_FOOTBALL_HOST: mock-api:8080
+    volumes:
+      - live_data:/data  # shared watch file with ingestion-worker
+
+  ui:
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+    ports:
+      - "8501:8501"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    depends_on:
+      - rag-api
+
+volumes:
+  qdrant_data:
+  live_data:  # shared between ingestion-worker and rag-api for live_watch.json

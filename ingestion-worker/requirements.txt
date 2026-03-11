@@ -1,0 +1,7 @@
+requests>=2.31
+sentence-transformers>=2.2
+spacy>=3.7
+qdrant-client>=1.9,<1.13
+pydantic>=2.5
+langchain-experimental>=0.0.47
+langchain-huggingface>=0.0.3
